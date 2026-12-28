@@ -1,0 +1,51 @@
+.modal.wide.usage {
+  --c0:var(--accent); --c1:var(--cyan); --c2:var(--green); --c3:var(--amber);
+  width:min(750px,100%);padding:0;gap:0;overflow:hidden;
+  font-size:13px;font-variant-numeric:tabular-nums;line-height:1.55;
+}
+.usage header,.usage nav,.usage-pages,.usage-model,.usage summary,.usage h3{display:flex;align-items:center;gap:10px}
+.usage header{padding:15px 24px;border-bottom:1px solid var(--border-soft)}
+.usage strong{font-size:18px;margin-right:auto;white-space:nowrap}
+.usage select{max-width:38%;font-size:12px;padding:5px}
+.usage button{background:transparent;color:var(--text-dim);padding:5px 11px;border:none;border-radius:7px;font-size:13px}
+.usage [data-close]{font-size:22px;line-height:1;padding:4px 7px}
+.usage button:hover{background:var(--panel-2)}
+.usage-scroll{overflow:auto;padding:20px 24px;overscroll-behavior:contain}
+.usage nav{background:var(--bg-soft);padding:3px;border-radius:10px;width:fit-content;gap:2px;margin-bottom:19px}
+.usage [aria-pressed=true]{background:var(--panel);color:var(--accent);box-shadow:0 1px 5px #0002;font-weight:600}
+.usage-numbers,.usage-parts{display:grid;grid-template-columns:repeat(3,1fr) 1.2fr;color:var(--text-dim);gap:10px}
+.usage-numbers b{display:block;color:var(--text);font-size:26px;letter-spacing:-.6px;font-weight:600}
+.usage-numbers div:last-child b{color:var(--accent)}
+.usage-bar{display:flex;border-radius:6px;height:9px;overflow:hidden;margin:14px 0}
+.usage-parts,.usage small,.usage p,.usage footer{font-size:12px;color:var(--text-dim)}
+.usage-parts span:before{content:"";display:inline-block;background:var(--ink);width:7px;height:7px;border-radius:50%;margin-right:5px}
+.usage-parts b{display:block;margin-left:12px;font-size:14px}
+.usage p{padding:9px 12px;background:var(--bg-soft);border-radius:8px;margin:16px 0}
+.usage h3{font-size:14px;justify-content:space-between;margin:24px 0 5px}
+.usage h3 small{font-weight:400}
+.usage-model,.usage summary{padding:10px 0;border-bottom:1px solid var(--border-soft)}
+.usage-model span,.usage summary>span{min-width:0;flex:1;overflow-wrap:anywhere}
+.usage summary span span,.usage summary span small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usage summary b,.usage-model b{min-width:95px;text-align:right}
+.usage summary{cursor:pointer;list-style:none}
+.usage summary:before{content:"›";font-size:17px;color:var(--muted)}
+.usage details[open] summary:before{transform:rotate(90deg)}
+.usage summary:hover,.usage details[open] summary{color:var(--accent)}
+.usage .ok{color:var(--green)}
+.usage-detail{background:var(--bg-soft);border-radius:8px;padding:14px;overflow-wrap:anywhere}
+.usage-detail .usage-parts{margin-top:10px}
+.usage-pages{justify-content:center;margin:15px 0}
+.usage footer{margin-top:20px;color:var(--muted)}
+.usage .usage-empty{text-align:center;padding:40px 0}
+@media(max-width:600px){
+  .modal-overlay:has(.usage){padding:7px}
+  .usage header,.usage-scroll{padding:14px}
+  .usage nav{width:100%}
+  .usage button{padding:6px;white-space:nowrap}
+  .usage nav button{flex:1}
+  .usage-numbers,.usage-parts{grid-template-columns:1fr 1.2fr}
+  .usage-numbers b{font-size:21px}
+  .usage-model,.usage summary,.usage header{gap:6px}
+  .usage summary b,.usage-model b{min-width:70px}
+  .usage strong{font-size:16px}
+}

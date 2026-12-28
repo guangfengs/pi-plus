@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Pi Plus 工作台</title>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/library.css" />
+  <link rel="icon" href="/pi-plus.svg">
+  <link rel="stylesheet" href="/experience.css">
+  <link rel="stylesheet" href="/statistics.css">
+  <link rel="stylesheet" href="/delivery-center.css">
+  <link rel="stylesheet" href="/blocks.css">
+  <script src="/appearance.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div id="sidebar-scrim"></div>
+    <aside id="sidebar">
+      <div class="brand-row">
+        <div class="brand"><img src="/pi-plus.svg" width="39" alt="">Pi Plus</div>
+        <button class="icon-btn" id="collapse" title="收起侧栏"><svg class="ico left" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 1-2M9 4v16"/></svg></button>
+      </div>
+      <div class="side-actions">
+        <button id="btn-new-thread" class="btn primary"><svg class="ico plus" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>新会话 <kbd>⌥ N</kbd></button>
+        <button id="btn-new-worktree" class="btn" title="新建 Worktree 线程（独立分支）" aria-label="新建 Worktree"><svg class="ico branch" aria-hidden="true" viewBox="0 0 24 24"><path d="M6 3v12M18 9q0 8-9 9M9 18a3 3 0 1 1-6 0 3 3 0 1 1 6 0M21 6a3 3 0 1 1-6 0 3 3 0 1 1 6 0"/></svg></button>
+      </div>
+      <label class="search"><svg class="ico search" aria-hidden="true" viewBox="0 0 24 24"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0M15 15l6 6"/></svg><input id="session-search" class="search-input" type="search" placeholder="搜索会话" /></label>
+      <div class="sessions-head">当前项目<button id="btn-add-project" title="项目管理" aria-controls="projects-page" aria-expanded="false">项目管理</button></div>
+      <div class="project-row"><label class="choice"><svg class="ico folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/></svg><select id="project-select" class="select" title="切换项目"></select><svg class="ico down" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></label></div>
+      <div class="side-scroll">
+        <div id="approval-section" class="side-section hidden">
+          <div class="sessions-head"><span>待审批</span><span id="approval-count" class="badge amber">0</span></div>
+          <div id="approval-list" class="session-list"></div>
+        </div>
+        <div id="thread-section" class="side-section hidden">
+          <div class="sessions-head"><span>活动会话</span></div>
+          <div id="thread-list" class="session-list"></div>
+        </div>
+        <div class="side-section">
+          <div class="sessions-head">
+            <span>历史会话</span>
+            <button id="btn-refresh-sessions" class="icon-btn" title="刷新"><svg class="ico refresh" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6"/></svg></button>
+          </div>
+          <div id="session-list" class="session-list"></div>
+        </div>
+        <div id="worktree-section" class="side-section hidden">
+          <div class="sessions-head"><span>Worktrees</span></div>
+          <div id="worktree-list" class="session-list"></div>
+        </div>
+      </div>
+      <button id="btn-deliveries" aria-haspopup="dialog"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="17" rx="3"/><path d="M9 4V2h6v2M8 12l3 3 5-6"/></svg>任务与成果</button>
+      <button id="btn-statistics" aria-haspopup="dialog"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4v16h16M9 15v-4m5 4V5m5 10V8"/></svg>任务统计</button>
+      <button id="preferences" title="设置 (⌘ ,)" aria-haspopup="dialog"><svg class="ico" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 8h3m4 0h9M4 16h9m4 0h3M11 8a2 2 0 1 1-4 0 2 2 0 0 1 4 0M17 16a2 2 0 1 1-4 0 2 2 0 0 1 4 0"/></svg>设置<kbd>⌘ ,</kbd></button>
+      <div class="side-foot">
+        <span class="conn"><span id="conn-dot" class="dot"></span><span id="conn-text">连接中…</span></span><button class="icon-btn" id="theme" title="切换明暗主题"><svg class="ico moon" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 14A9 9 0 0 1 10 4a9 9 0 1 0 10 10Z"/></svg></button>
+      </div>
+    </aside>
+
+    <section id="projects-page" aria-label="项目管理" class="hidden">
+      <div class="projects-inner">
+        <button class="project-back project-link">‹　返回会话</button>
+        <header><h1>项目管理</h1><button class="btn primary project-add">＋ 添加项目</button></header>
+        <div class="project-toolbar"><input placeholder="搜索名称或文件夹" aria-label="搜索项目" type="search" class="project-input"><button class="project-link project-path">输入路径</button></div>
+        <div role="status"></div><div class="project-list"></div>
+      </div>
+    </section>
+    <main id="main">
+      <header id="topbar">
+        <button id="btn-toggle-sidebar" class="icon-btn mobile-only" title="切换侧栏"><svg class="ico left" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 1-2M9 4v16"/></svg></button>
+        <div class="title-box">
+          <span id="thread-title" title="">新会话</span>
+          <button id="btn-rename" class="icon-btn small-icon" title="重命名当前会话"><svg class="ico edit" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 20l4-1L21 6l-3-3L5 16zM14 7l3 3"/></svg></button>
+          <span id="thread-badge" class="badge hidden"></span>
+        </div>
+        <div class="topbar-spacer"></div>
+        <button id="btn-plan" class="toggle-btn" title="切换计划模式（只读探索）">计划模式</button>
+        <label class="choice"><svg class="ico shield" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM9 11l2 2 4-4"/></svg><select id="approval-select" class="select approval-select" title="审批模式">
+          <option value="readonly">只读</option>
+          <option value="ask">询问</option>
+          <option value="auto">完全访问</option>
+        </select><svg class="ico down" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></label>
+        <i class="divider"></i>        
+<button id="btn-panel" class="icon-btn" title="切换右侧面板"><svg class="ico right" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 1-2M15 4v16"/></svg></button>
+        <button id="btn-terminal" class="icon-btn" title="切换终端"><svg class="ico terminal" aria-hidden="true" viewBox="0 0 24 24"><path d="M4 4h16q1 0 1 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 1-2M7 9l3 3-3 3m6 0h4"/></svg></button>
+        <div class="menu-wrap">
+          <button id="btn-more" class="icon-btn" title="更多" aria-label="更多操作">•••</button>
+          <div id="more-menu" class="menu hidden">
+            <button data-action="rename">重命名会话</button>
+            <button data-action="compact">压缩上下文</button>
+            <button data-action="export">导出 HTML</button>
+            <button data-action="clone">克隆当前会话</button>
+            <button data-action="toggle-restate">复述确认：关</button>
+            <button data-action="open-settings">设置</button>
+            <button data-action="close-thread">关闭当前会话</button>
+          </div>
+        </div>
+      </header>
+
+      <div id="plan-panel" class="plan-panel hidden"></div>
+
+      <div id="workspace">
+        <section id="chat-col">
+          <section id="messages" class="messages"></section>
+          <footer id="composer-wrap">
+            <button id="jump-end" class="hidden" title="回到最新消息" aria-label="回到最新消息">↓</button>
+            <div id="queue-hint" class="queue-hint hidden"></div>
+            <div id="attach-row" class="attach-row hidden"></div>
+            <div id="restate-box" class="restate-box hidden" role="region" aria-label="复述确认"></div>
+            <div id="autocomplete" class="autocomplete hidden"></div>
+            <div id="composer" class="composer">
+              <input id="file-input" type="file" accept="image/*" multiple class="hidden" />
+              <button id="next-step" hidden type="button" title="填入草稿，不会发送"><small>下一步</small><span></span><kbd>Tab</kbd></button>
+              <textarea id="input" rows="1" aria-label="消息" placeholder="描述你的任务，@ 引用文件，/ 使用命令"></textarea>
+              <div class="tools">
+                <button id="btn-blocks" type="button" class="lib-tool-btn" title="积木 · 技能、插件和 MCP" aria-label="积木" aria-haspopup="dialog"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/><path d="M17.5 3v7M14 6.5h7"/></svg><span>积木</span></button>
+                <button id="btn-attach" class="icon-btn attach-btn" title="添加图片（也可直接粘贴）"><svg class="ico attach" aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11L11 20A6 6 0 0 1 3 12L13 2a4 4 0 0 1 6 6l-10 10a2 2 0 0 1-3-3l9-9"/></svg></button>
+                <i class="divider"></i><label class="choice"><svg class="ico model" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l9 5v10l-9 5-9-5V7zM3 7l9 5 9-5M12 12v10"/></svg><select id="model-select" class="select" title="切换模型"></select><svg class="ico down" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></label><label class="choice"><svg class="ico think" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M9 15c0-3-4-3-4-7a7 7 0 0 1 14 0c0 4-4 4-4 7"/></svg><select id="thinking-select" class="select" title="思考强度"></select><svg class="ico down" aria-hidden="true" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></svg></label>
+                <button id="btn-send" class="btn primary send-btn" title="发送 (Enter)" aria-label="发送"><svg class="ico send" aria-hidden="true" viewBox="0 0 24 24"><path d="M12 20V4M5 11l7-7 7 7"/></svg></button>
+                <button id="btn-stop" class="btn danger send-btn hidden" title="中止当前运行" aria-label="中止当前运行">■</button>
+              </div>
+            </div>
+            <div class="suggestions">
+              <button data-prompt="帮我写一份简洁自然的文案，主题是："><svg class="ico folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/></svg>起草文案</button>
+              <button data-prompt="帮我把下面的内容整理成要点，并列出待办事项："><svg class="ico code" aria-hidden="true" viewBox="0 0 24 24"><path d="M5 3h14v18H5zM9 8h6m-6 4h6m-6 4h3"/></svg>整理要点</button>
+              <button data-prompt="请先帮我梳理需求，制定分步骤的实现计划。我的目标是："><svg class="ico plan" aria-hidden="true" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5l1 1 2-3M3 12l1 1 2-3M3 19l1 1 2-3"/></svg>制定计划</button>
+            </div>
+          </footer>
+        </section>
+
+        <aside id="right-panel" class="right-panel">
+          <div class="panel-head">
+            <div class="panel-tabs">
+              <button class="panel-tab" data-tab="files">文件</button>
+              <button class="panel-tab" data-tab="changes">变更</button>
+              <button class="panel-tab" data-tab="tree">会话树</button>
+              <button class="panel-tab" data-tab="system">系统</button>
+            </div>
+            <button id="btn-close-panel" class="icon-btn" title="收起右侧面板" aria-label="收起右侧面板">✕</button>
+          </div>
+          <div id="panel-body" class="panel-body"></div>
+        </aside>
+      </div>
+
+      <section id="terminal-drawer" class="terminal-drawer hidden">
+        <div class="terminal-head">
+          <span class="terminal-title">终端</span>
+          <span id="terminal-cwd" class="terminal-cwd"></span>
+          <div class="terminal-head-actions">
+            <button id="btn-term-clear" class="link-btn">清空</button>
+            <button id="btn-term-abort" class="link-btn">停止</button>
+            <button id="btn-term-close" class="icon-btn" title="关闭终端">✕</button>
+          </div>
+        </div>
+        <div id="terminal-output" class="terminal-output"></div>
+        <div class="terminal-input-row">
+          <span class="terminal-prompt">$</span>
+          <input id="terminal-input" class="terminal-input" type="text" placeholder="输入命令后回车运行（在工作目录中执行，输出不进入模型上下文）" autocomplete="off" spellcheck="false" aria-label="终端命令" />
+          <button id="btn-term-run" class="btn small">运行</button>
+        </div>
+      </section>
+      <div class="composer-foot">
+        <span id="status-text">正在连接…</span><svg class="ico folder" aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7V5q0-1 2-1h5l3 3h8q2 0 2 2v9q0 2-2 2H4q-2 0-2-2z"/></svg><span id="cwd-label"></span>
+        <div class="meta-pills">
+          <span id="ctx-pill" class="pill" title="当前上下文用量">上下文 —</span>
+          <span id="cost-pill" class="pill" title="本次会话累计花费">$0</span>
+        </div>
+        
+      </div>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toasts" class="toasts" role="status" aria-live="polite"></div>
+  <div id="panel-scrim" class="panel-scrim hidden" aria-hidden="true"></div>
+  <script type="module" src="/app.js"></script>
+  <script type="module" src="/library.js"></script>
+</body>
+</html>
