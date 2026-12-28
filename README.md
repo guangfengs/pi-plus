@@ -1,8 +1,15 @@
-# Pi Plus
+<p align="center">
+  <img src="docs/images/pi-plus.png" width="250" alt="Pi Plus">
+</p>
 
-**从个人笔记到一篇可以交付的文稿。**
+<p align="center"><strong>从个人笔记到一篇可以交付的文稿。</strong></p>
+<p align="center">基于 Pi Coding Agent 的中文个人 AI 工作台，在本机浏览器里查资料、写文稿、管理任务。</p>
 
-Pi Plus 是一个基于 Pi Coding Agent 的中文 Web 工作台。它在你的电脑上运行，把本地资料检索、AI 对话、文稿修改和版本管理放在一起。你可以直接使用已有的 Obsidian 笔记或普通文本文件夹，无需先把整个资料库上传到云端。
+![Pi Plus 主界面，展示城市漫游项目里从苏州旅行笔记到一分钟短视频分镜脚本的两轮对话](docs/images/workbench.png)
+
+*演示案例 · 《苏州醒来之前》　截图来自实际工作台，项目、会话、模型名称和对话内容均为演示数据。*
+
+你可以直接使用已有的 Obsidian 笔记或普通文本文件夹，无需先把整个资料库上传到云端。
 
 [快速开始](#快速开始) · [第一次使用](#第一次使用) · [数据与权限](#数据与权限) · [开发与测试](#开发与测试)
 
