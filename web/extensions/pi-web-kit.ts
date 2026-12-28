@@ -7,6 +7,7 @@
  *  3. update_plan 工具（结构化待办/计划，前端渲染计划面板）
  *  4. 审计日志（PI_WEB_AUDIT_LOG 指向的 JSONL）
  */
+import { randomUUID } from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import path from "node:path";
@@ -166,6 +167,33 @@ function persistForkedSession(ctx: ExtensionContext): void {
 }
 
 export default function piWebKit(pi: ExtensionAPI): void {
+  // Strip the RPC envelope before Pi records the user's message. Context events
+  // receive a per-request copy, so the reference is never added to session history.
+  const marker = "pi-plus-context-" + randomUUID() + ":";
+  let pending: { message:string; reference:string } | undefined;
+  let reference = "";
+  pi.on("input", async event => {
+    pending = undefined;
+    if (event.source !== "rpc" || !event.text.startsWith(marker)) return;
+    const payload = JSON.parse(event.text.slice(marker.length));
+    pending = payload;
+    return { action:"transform", text:payload.message, images:event.images };
+  });
+  pi.on("before_agent_start",async event=>{
+    reference = pending && event.messageType==="user" && pending.message===event.prompt ? pending.reference : "";
+    pending = undefined;
+  });
+  pi.on("context",async event=>{
+    if(!reference)return;
+    const messages=event.messages.slice();
+    const idx=messages.findLastIndex(m=>m.role==="user");
+    const m=messages[idx];
+    if(m?.role!=="user")return;
+    const content=typeof m.content==="string"?[{type:"text" as const,text:m.content}]:m.content;
+    messages[idx]={...m,content:[{type:"text",text:reference+"\n\n本次要求："},...content]};
+    return {messages};
+  });
+  pi.on("agent_end",async()=>{reference="";pending=undefined});
   let planModeEnabled = false;
   let allowAllBash = false;
   let allowAllWritableSubagent = false;
@@ -177,6 +205,7 @@ export default function piWebKit(pi: ExtensionAPI): void {
   }
 
   pi.on("session_start", async (event, ctx) => {
+    reference="";pending=undefined;ctx.ui.setStatus("pi-web-memory",marker);
     // 会话切换/新建/fork 时重置 Plan；扩展 reload 触发 session_start 时保留当前 Plan 开关
     // Only share registered names with the local workbench, never credentials or tool input.
     const reportTools = () => {

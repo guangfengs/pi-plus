@@ -855,6 +855,7 @@ function renderSendConfirm() {
     + '<div class="lib-preview-head"><div><div class="lib-preview-title">核对本次引用</div><div class="lib-preview-meta">只用这一次。取消勾选可排除不需要的片段。</div></div></div>'
     + '<div class="lib-recipient">接收方：<b>' + esc(r.provider || "") + '</b> / <b>' + esc(r.name || r.model || "") + '</b>' + (r.model && r.model !== r.name ? '（' + esc(r.model) + '）' : "") + '</div>'
     + scopeLine
+    + (p.selectedMemory?.length?'<details class="lib-recipient" open><summary>本次记忆 · '+p.selectedMemory.length+' 条（取消可调整）</summary><div style="max-height:64px;overflow:auto;overflow-wrap:anywhere">'+p.selectedMemory.map(m=>esc(m.text)).join("<br>")+'</div></details>':"")
     + '<div class="lib-confirm-msg">只发送下方勾选的必要片段（共 ' + selectedCount + ' 段，不会整库发送）。笔记会作为参考资料交给模型，请勿包含敏感机密。</div>'
     + '<div class="lib-cands">' + candHtml + '</div>'
     + (c.error ? '<div class="lib-status err">' + esc(c.error) + '</div>' : "")
@@ -942,15 +943,16 @@ async function confirmRestate() {
 function openDelivery(id){
   window.dispatchEvent(new CustomEvent("open-delivery",{detail:id}));
 }
-async function startDocument({message,criteria,id,version}){
+async function startDocument({message,criteria,id,version,memories=[]}){
   const thread=currentThreadId();
   if(!thread)throw Error("请先打开一个会话");
   if(state.sendBusy||state.restate||state.confirm)throw Error("请先处理上一次请求");
-  const prepared=await api("prepare",{method:"POST",body:{thread,message,document:{criteria,id,version}}});
+  const prepared=await api("prepare",{method:"POST",body:{thread,message,document:{criteria,id,version},memories:memories.map(({id,revision})=>({id,revision}))}});
   if(thread!==currentThreadId())throw Error("会话已切换，请重新提交");
   const r=prepared.recipient;
-  const details=version?"将发送第 "+version+" 版全文和修改要求，不会重新读取笔记。":"仅发送任务要求，不附带聊天、文件或知识库。";
-  if(!confirm("交给 "+r.provider+" / "+r.id+" 生成文稿？\n"+details+"文稿和版本历史保存在本机。"))return null;
+  const extras=memories.length?"\n本次选用的记忆\n"+memories.map(x=>x.text).join("\n")+"\n":"";
+  const details=version?"将发送第 "+version+" 版全文和修改要求，不会重新读取笔记。":(memories.length?"将发送任务要求和所选记忆，不附带聊天、文件或知识库。":"仅发送任务要求，不附带聊天、文件或知识库。");
+  if(!confirm("交给 "+r.provider+" / "+r.id+" 生成文稿？\n"+details+extras+"文稿和版本历史保存在本机。"))return null;
   const body={thread,requestId:prepared.requestId,confirmed:true,noMaterial:true};
   if(webState()?.settings?.restateConfirm){
     const result=await api("restate",{method:"POST",body:{thread,message:prepared.query}});
@@ -968,6 +970,7 @@ async function askNow(pending, fragmentIds, opts) {
   const thread = currentThreadId();
   if (!thread) throw new Error("没有活动会话");
   if (state.sendBusy) throw new Error("资料问答正在发送中，请稍候");
+  if(pending.selectedMemory?.length&&JSON.stringify(pending.selectedMemory.map(({id,revision})=>({id,revision})))!==JSON.stringify(window.piMemory.refs()))throw Error("记忆已变化，请重新发送");
   const ws = webState();
   if (ws && ws.settings && ws.settings.restateConfirm && !opts.restateToken) {
     return openRestateGate({ thread: thread, pending: pending, fragmentIds: fragmentIds || [], opts: opts });
@@ -987,6 +990,7 @@ async function askNow(pending, fragmentIds, opts) {
       }
       throw e;
     }
+    if(pending.selectedMemory?.length)window.piMemory?.sent(thread,pending.selectedMemory);
     if (currentThreadId() !== thread) {
       selectedByThread.delete(thread);rangeByThread.delete(thread);
       return data;
@@ -1035,6 +1039,12 @@ async function continueWithoutMaterial() {
   const nh = state.noHit;
   if (!nh) return;
   if (state.runningEntryId) { toast("资料问答正在进行中", "warn"); return; }
+  if(nh.selectedMemory?.length){
+    if(JSON.stringify(nh.selectedMemory.map(({id,revision})=>({id,revision})))!==JSON.stringify(window.piMemory.refs())){
+      toast("记忆选择已变更，请重新发送问题","warn");return;
+    }
+    if(!confirm("未找到资料。继续使用下列记忆回答吗？\n"+nh.selectedMemory.map(m=>m.text).join("\n")))return;
+  }
   try { await askNow(nh, [], { confirmed: true, remember: false, noMaterial: true }); }
   catch (e) {
     if (e.code === "REQUEST_EXPIRED" || e.code === "SESSION_CHANGED" || e.code === "RECIPIENT_CHANGED") toast(e.message + "，请重新发送问题", "warn");
@@ -1054,14 +1064,17 @@ async function runReferenceQuestion(question, opts) {
     if (!manualIds.length && !scopePayload) scopePayload = rangePayload(state.range);
   }
   if (manualIds.length) scopePayload = null;
-  const body = { thread: thread, message: q, manualFileIds: manualIds };
+  const selectedMemory=opts.fromSend?window.piMemory?.chosen().slice()||[]:[];
+  const body = { thread: thread, message: q, manualFileIds: manualIds,memories:selectedMemory.map(({id,revision})=>({id,revision})) };
   if (scopePayload) body.scope = scopePayload;
   let pending;
   try {
     pending = await api("prepare", { method: "POST", body: body });
+    pending.selectedMemory=selectedMemory;
   } catch (e) { if(currentThreadId()!==thread)return; toast(e.message || "检索失败", e.code === "NO_LIBRARY" ? "warn" : "error"); restoreQuestion(q); return; }
   if (currentThreadId() !== thread) return;
   if (opts.fromSend) {
+    if(JSON.stringify(body.memories)!==JSON.stringify(window.piMemory?.refs()||[])){toast("记忆选择已变化，请重新发送","warn");return;}
     const input=document.getElementById("input");
     const nowKey = state.manual.length ? ("manual:" + state.manual.map(function (m) { return m.fileId; }).join()) : ("scope:" + rangeKey(state.range));
     if (input.value.trim()!==q || state.session.activeLibraryId!==pending.library?.id || (opts.selectionKey && nowKey!==opts.selectionKey) || manualIds.join()!==state.manual.map(function (m) { return m.fileId; }).join()) {
@@ -1070,7 +1083,7 @@ async function runReferenceQuestion(question, opts) {
     window.__PIWEB__?.clearComposer();
   }
   if (!pending.hit) {
-    state.noHit = { requestId: pending.requestId, question: q, library: pending.library, recipient: pending.recipient, terms: pending.terms || [], manualFileIds: manualIds, scope: pending.scope || scopePayload };
+    state.noHit = { requestId: pending.requestId, question: q, library: pending.library, recipient: pending.recipient, terms: pending.terms || [], manualFileIds: manualIds, scope: pending.scope || scopePayload, selectedMemory };
     renderAll(); return;
   }
   state.confirm = { pending: pending, selected: new Set(pending.candidates.map(function (c) { return c.id; })), remember: false, busy: false, error: null, errorCode: null };

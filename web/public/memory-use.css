@@ -1,0 +1,13 @@
+#btn-memory{display:flex;align-items:center;gap:10px;background:none;color:var(--text-dim);border:none;padding:10px;border-radius:9px;font-size:13px;width:100%}
+#btn-memory:hover{background:var(--panel)}
+#memory-use:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:5px;max-width:920px;padding:4px 0 7px;margin:auto;font-size:12px;max-height:92px;overflow:auto}
+#memory-use button{background:transparent;border:0;color:var(--accent);font-size:12px;padding:4px 6px;white-space:nowrap}
+#memory-use small{font-size:12px;color:var(--muted)}
+#memory-use span{display:flex;align-items:center;border-radius:8px;max-width:100%;background:var(--accent-soft)}
+#memory-use em,#memory-use .memory-chip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+#memory-use em{flex:1;color:var(--text-dim);font-style:normal}
+#memory-use .memory-chip{max-width:255px}
+.memory-picker{background:var(--bg-soft);border-radius:10px;padding:10px 13px;margin-block:9px;max-height:180px;overflow:auto}
+.memory-picker summary{font-size:13px;color:var(--text-dim);cursor:pointer}
+.memory-picker label{display:flex;align-items:flex-start;gap:8px;font-size:13px;padding-top:9px;overflow-wrap:anywhere}
+.memory-picker input{accent-color:var(--accent)}

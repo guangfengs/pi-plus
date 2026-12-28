@@ -1,3 +1,4 @@
+import {setupMemory} from "./memory-use.js";
 import {deliveryCenter} from "./delivery-center.js";
 import { bindNextStep } from "./next-step.js";
 import { openBlocks } from "./blocks.js";
@@ -957,6 +958,7 @@ function autoGrow() {
   el.style.height = Math.min(el.scrollHeight, 190) + "px";
 }
 function updateComposer() {
+  window.piMemory?.sync();
   refreshNextStep?.();
   const send = $("#btn-send"), stop = $("#btn-stop");
   if (!send || !stop) return;
@@ -1131,9 +1133,11 @@ async function dispatchPrompt(text, images, opts = {}) {
       images,
       behavior: S.streaming ? "steer" : undefined,
     };
+    if(opts.memories?.length){body.memories=opts.memories;body.recipient=opts.recipient;}
     if (opts.restateToken) body.restateToken = opts.restateToken;
     const r = await post("/api/thread/prompt", body);
     if (!r.ok) { lastPromptError = new Error(r.error || "发送失败"); showToast(r.error || "发送失败", "error"); return false; }
+    window.piMemory.sent(submittedThread,body.memories,r.suggestion);
     if (S.activeThreadId!==submittedThread) {
       const draft = drafts.get(submittedThread);
       if (!opts.keepDraft && draft?.text===submittedText && draft.images.length===submittedImages.length) drafts.delete(submittedThread);
@@ -1172,11 +1176,16 @@ async function sendPrompt() {
     showToast(S.restate.status === "loading" ? "正在整理你的要求，请稍候" : "请先确认或修改上面的复述", "warn");
     return;
   }
+  const memories=window.piMemory.refs(),model=S.stateInfo?.model;
+  const recipient=model?.provider+"::"+model?.id;
+  if(memories.length&&(S.streaming||message.startsWith("/"))){
+    showToast("请等当前任务结束，或移除本次记忆后再使用命令","warn");return;
+  }
   if (S.settings.restateConfirm && (!message.startsWith("/") || message.startsWith("/skill:"))) {
-    await requestRestate({ message: text, rawMessage: message, images: S.images.slice() });
+    await requestRestate({ message: text, rawMessage: message, images: S.images.slice(),memories,recipient });
     return;
   }
-  await dispatchPrompt(text, images);
+  await dispatchPrompt(text, images,{memories,recipient});
 }
 
 /* ================= 复述确认（实验开关 · B 组） ================= */
@@ -1195,6 +1204,7 @@ function renderRestateUI() {
   head.append(h("span", "restate-title", loading ? "正在整理你的要求…" : "请确认我的理解"));
   head.append(h("span", "restate-sub", loading ? "先复述，确认后才会执行" : "确认后才会执行，也可以改一下原话"));
   el.append(head);
+  if(p.memories?.length)el.append(h("div","restate-sub","确认执行时使用记忆 · "+window.piMemory.chosen().map(x=>x.text).join(" / ")));
   if (loading) {
     el.append(h("div", "restate-text restate-wait", "正在生成复述，请稍候…"));
     const lActions = div("restate-actions");
@@ -1236,6 +1246,7 @@ async function requestRestate(payload) {
   const ac = new AbortController();
   S.restate = {
     threadId, status: "loading",
+    memories:payload.memories,recipient:payload.recipient,
     rawMessage: payload.rawMessage || "",
     message: payload.message,
     images: payload.images || [],
@@ -1249,6 +1260,7 @@ async function requestRestate(payload) {
     const r = await post("/api/thread/restate", {
       thread: threadId,
       message: payload.message,
+      memories:payload.memories,
       imageCount: (payload.images || []).length,
     }, { signal: ac.signal });
     if (!S.restate || S.restate.threadId !== threadId || S.restate.ac !== ac) return;
@@ -1290,7 +1302,10 @@ async function confirmRestate() {
   const p = S.restate;
   if (!p || p.status !== "ready" || p.threadId !== S.activeThreadId) return;
   const images = (p.images || []).map((im) => ({ type: "image", data: im.data, mimeType: im.mimeType }));
-  const ok = await dispatchPrompt(p.message, images, { restateToken: p.restateToken, keepDraft: true });
+  if(JSON.stringify(p.memories||[])!==JSON.stringify(window.piMemory.refs())){
+    abandonPendingRestate();showToast("记忆选择已变化，请重新发送","warn");return;
+  }
+  const ok = await dispatchPrompt(p.message, images, { memories:p.memories,recipient:p.recipient,restateToken: p.restateToken, keepDraft: true });
   if (ok && S.restate === p) {
     S.restate = null;
     renderRestateUI(); updateComposer();
@@ -1299,7 +1314,7 @@ async function confirmRestate() {
   if (!ok && lastPromptError && lastPromptError.code === "RESTATE_REQUIRED") {
     // 一次性 token 已消费或过期：保留原话自动重新生成复述，让用户对最新复述再次确认
     showToast("复述确认凭证已失效，已重新生成复述，请再次确认", "warn");
-    await requestRestate({ message: p.message, rawMessage: p.rawMessage || p.message, images: p.images || [] });
+    await requestRestate({ memories:p.memories,recipient:p.recipient,message: p.message, rawMessage: p.rawMessage || p.message, images: p.images || [] });
     return;
   }
   if (!ok) showToast("执行发送失败，复述仍保留，可重试或改一下", "warn");
@@ -2927,6 +2942,7 @@ function bindEvents() {
   };
   $("#btn-toggle-sidebar").onclick = $("#collapse").onclick = toggleSide;
   window.applyPiAppearance();
+  window.piMemory=setupMemory({S,getJson,post,showToast,showModal,closeSidebarMobile});
   refreshNextStep=bindNextStep(S,extractText);
   $("#btn-blocks").onclick=()=>{
     if(S.modalOpen)return;

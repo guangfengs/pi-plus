@@ -68,7 +68,7 @@ try {
     '  if (c.type === "get_session_stats") return reply({ cost: 0 });',
     '  if (c.type === "get_available_thinking_levels") return reply({ levels: ["off"] });',
     '  if (c.type === "get_available_models") return reply({ models: [{ provider: "fake", id: "m1", name: "FakeModel" }] });',
-    '  if (c.type === "get_commands") {send({type:"extension_ui_request",method:"setStatus",statusKey:"pi-web-tools",statusText:JSON.stringify(["mcp__demo__hello","update_plan"])});return reply({ commands: [{name:"skill:sample",source:"skill",description:"示例"}] });}',
+    '  if (c.type === "get_commands") {send({type:"extension_ui_request",method:"setStatus",statusKey:"pi-web-memory",statusText:"pi-plus-context-00000000-0000-0000-0000-000000000000:"});send({type:"extension_ui_request",method:"setStatus",statusKey:"pi-web-tools",statusText:JSON.stringify(["mcp__demo__hello","update_plan"])});return reply({ commands: [{name:"skill:sample",source:"skill",description:"示例"}] });}',
     '  if (c.type === "get_tree") return reply({ tree: [], leafId: null });',
     '  if (c.type === "prompt") {',
     '    const msg = String(c.message || "");',
@@ -130,6 +130,7 @@ try {
   await (await import("./workspace.mjs")).workspaceTests(page,check,proj);
   await (await import("./blocks-ui.mjs")).blocksTests(page,check);
   await (await import("./documents-ui.mjs")).documentTests(page,check);
+  await (await import("./memory-ui.mjs")).memoryTests(page,check);
   await (await import("./experience.mjs")).experience(page,check);
   // ---------- 设置面板 ----------
   await page.click("#btn-more");

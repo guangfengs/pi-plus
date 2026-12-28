@@ -8,6 +8,8 @@
 import {createFolderPicker} from "./library/picker.mjs";
 import {updateActivity,toolKind} from "./activity.mjs";
 import {wordExport} from "./word-export.mjs";
+import {createMemoryStore,suggestMemory} from "./memory-store.mjs";
+import {memoryContext,approvalText} from "./memory-context.mjs";
 import {createDeliveries} from "./deliveries.mjs";
 import {taskReport} from "./task-report.mjs";
 import http from "node:http";
@@ -29,6 +31,7 @@ import { issueRestateToken, consumeRestateToken, revokeRestateTokensForThread } 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, "public");
 const DATA_DIR = process.env.PI_WEB_DATA_DIR ? path.resolve(process.env.PI_WEB_DATA_DIR) : path.join(__dirname, "data");
+const memories=createMemoryStore(path.join(DATA_DIR,"memories"));
 const deliveries=createDeliveries(path.join(DATA_DIR,"deliveries"));
 const EXPORTS_DIR = path.join(DATA_DIR, "exports");
 const SETTINGS_FILE = path.join(DATA_DIR, "settings.json");
@@ -491,6 +494,10 @@ function handleWorkerRecord(w, rec) {
 
   if (rec.type === "extension_ui_request") {
     const method = rec.method;
+    if(method==="setStatus"&&rec.statusKey==="pi-web-memory"){
+      if(/^pi-plus-context-[0-9a-f-]{36}:$/.test(rec.statusText))w.memoryMarker=rec.statusText;
+      return;
+    }
     if(method==="setStatus"&&rec.statusKey==="pi-web-tools"){
       try{
         const names=JSON.parse(rec.statusText);
@@ -543,6 +550,7 @@ function spawnWorkerProc(w, sessionPath) {
   if (sessionPath) args.push("--session", sessionPath);
   args.push("-e", KIT_EXT);
   w.status = "starting";
+  w.memoryMarker=null;
   w.stdoutBuf = "";
   w.stderrTail = "";
   let proc;
@@ -1533,6 +1541,21 @@ const routes = {
     return { ok: true };
   },
 
+  "GET /api/memories":async (_,url)=>{
+    const projectId=url.searchParams.get("projectId");
+    if(!projectId)throw new HttpError(400,"请先选择项目");
+    await getProject(projectId);
+    return {items:await memories.list(projectId)};
+  },
+  "POST /api/memories":async body=>{
+    if(!body.projectId||body.confirmed!==true)throw new HttpError(400,"缺少项目或确认");
+    const {id}=await getProject(body.projectId);
+    try{
+      if(body.action==="save")return {item:await memories.save(id,body.item)};
+      if(body.action==="remove"){await memories.remove(id,body.item);return {ok:true}}
+      throw Error("未知记忆操作");
+    }catch(e){throw new HttpError(409,e.message)}
+  },
   "GET /api/deliveries":async (_,url)=>{
     const {id}=await getProject(url.searchParams.get("projectId"));
     return {tasks:await deliveries.list(id)};
@@ -1758,10 +1781,19 @@ const routes = {
       throw new HttpError(409, "请先等待本次资料问答完成，或停止后再发送", "LIBRARY_SESSION_ACTIVE");
     }
 
+    let reference="";
+    if(body.memories?.length){
+      if(trimmedMsg.startsWith("/")||w.isStreaming||!w.memoryMarker)throw new HttpError(409,"请在空闲会话的普通消息中使用记忆");
+      const state=await workerRpcData(w,"get_state",{},8000);
+      if(state.isStreaming||!state.model?.id||body.recipient!==state.model.provider+"::"+state.model.id)
+        throw new HttpError(409,"会话或接收模型已变化，请重新核对记忆");
+      try{reference=memoryContext(await memories.resolve(w.projectId,body.memories))}
+      catch(e){throw new HttpError(409,e.message)}
+    }
     const settings = await loadSettings();
     const effRestate = effectiveSettingsForProject(settings, w.projectId).restateConfirm;
     if (effRestate && !isSlash) {
-      const okToken = consumeRestateToken(String(body.restateToken || ""), { threadId: w.id, message: trimmedMsg, scope: "thread" });
+      const okToken = consumeRestateToken(String(body.restateToken || ""), { threadId: w.id, message: approvalText(trimmedMsg,body.memories), scope: "thread" });
       if (!okToken) throw new HttpError(409, "复述确认模式已开启：请先确认复述后再执行", "RESTATE_REQUIRED");
       void logExperiment({ type: "thread_restate_confirmed", threadId: w.id, projectId: w.projectId, message: trimmedMsg });
     }
@@ -1771,13 +1803,13 @@ const routes = {
       if (!img.mimeType.startsWith("image/")) continue;
       cleanImages.push({ type: "image", data: img.data, mimeType: img.mimeType });
     }
-    const args = { message };
+    const args = { message:reference?w.memoryMarker+JSON.stringify({message:trimmedMsg,reference}):message };
     if (cleanImages.length) args.images = cleanImages;
     // 始终携带 streamingBehavior：pi 在非流式时会忽略它；避免 get_state 与 prompt 之间状态变化导致未传参报错（TOCTOU）
-    args.streamingBehavior = body.behavior === "followUp" ? "followUp" : "steer";
+    if(!reference)args.streamingBehavior = body.behavior === "followUp" ? "followUp" : "steer";
     const rec = await workerRpc(w, "prompt", args, 30000);
     if (!rec.success) return { ok: false, error: rec.error || "发送失败" };
-    return { ok: true, disposition: rec.data?.disposition || null };
+    return { ok: true, disposition: rec.data?.disposition || null, suggestion:!trimmedMsg.startsWith("/")?suggestMemory(trimmedMsg):"" };
   },
 
   "POST /api/thread/restate": async (body, _url, _req, res) => {
@@ -1806,7 +1838,7 @@ const routes = {
         model: { provider: model.provider, id: model.id }, durationMs: Date.now() - t0,
       });
       if (!r.ok) throw new HttpError(502, r.error || "复述生成失败", r.cancelled ? "CANCELLED" : undefined);
-      const restateToken = issueRestateToken({ threadId: w.id, message, scope: "thread" });
+      const restateToken = issueRestateToken({ threadId: w.id, message:approvalText(message,body.memories), scope: "thread" });
       return { ok: true, restatement: r.text, restateToken, model: { provider: model.provider, id: model.id, name: model.name || model.id } };
     } finally {
       if (res) res.off("close", onResClose);
@@ -2218,7 +2250,7 @@ function handleSSE(req, res) {
 }
 
 const libraryModule = createLibraryModule({
-  deliveries,
+  deliveries,memories,
   onActivity(threadId,running){
     const worker=workers.get(threadId);
     if(worker)broadcast({type:"qa_activity",threadId,running,activity:currentActivity(worker)});

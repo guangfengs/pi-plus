@@ -104,7 +104,7 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
     modifyError: "",
     modifyDraft: "",
     formError: "",
-    draft: { goal: "", criteria: "" },
+    draft: { goal: "", criteria: "", memories:[] },
   };
 
   const gone = () => closed || (everConnected && !modal.isConnected);
@@ -670,7 +670,7 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
     state.busy = true;
     updateBusyUI();
     try {
-      const rawId = await startDocument({ message: goal, criteria, id: "", version: 0 });
+      const rawId = await startDocument({ message: goal, criteria, id: "", version: 0, memories:state.draft.memories });
       if (!alive()) return;
       const newId = normalizeId(rawId);
       state.busy = false;
@@ -679,6 +679,7 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
         safeToast("已取消创建", "");
         return;
       }
+      state.draft.memories=[];
       state.draft.goal = "";
       state.draft.criteria = "";
       updateBusyUI();
@@ -1182,6 +1183,9 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
     const choose=normalBtn("去选资料","dc-btn-ghost");
     choose.dataset.dcLock="1";
     choose.onclick=()=>{
+      if(state.draft.memories.length){
+        if(window.piMemory.chosen().length)return setFormError("会话里已有本次记忆，请先处理原选择");
+      }
       const draft=document.querySelector("#input");
       const question=[goalInput.value.trim(),critInput.value.trim()].filter(Boolean).join("\n");
       if(question.length>4000)return setFormError("带资料的任务目标和要求合计最多 4000 字");
@@ -1190,11 +1194,14 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
         draft.value=question;
         draft.dispatchEvent(new Event("input",{bubbles:true}));
       }
+      if(state.draft.memories.length)window.piMemory.use(state.draft.memories);
       goLibrary();
     };
     actions.append(cancel,choose,submit);
 
-    form.append(goalField, critField, errorBox, note, actions);
+    form.append(goalField,critField);
+    window.piMemory?.picker(form,state.draft);
+    form.append(errorBox,note,actions);
     view.append(form);
     body.replaceChildren(view);
   }
@@ -1384,6 +1391,14 @@ export function deliveryCenter({ modal, close, S, getJson, post, showToast, rend
           openNew();
         };
         bar.append(reuse);
+        const remember=normalBtn("存为工作经验","dc-btn-sm");
+        remember.dataset.dcRemember="";
+        remember.onclick=()=>{
+          const text=t.criteria;
+          close();
+          queueMicrotask(()=>window.piMemory.open({kind:"experience",text,lesson:t.instruction!==t.goal?t.instruction:null}));
+        };
+        bar.append(remember);
       }
       const undo = actionBtn("撤回", "撤回中…", "dc-btn-danger-ghost");
       undo.dataset.dcUndo = "";

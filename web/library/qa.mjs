@@ -1,3 +1,4 @@
+import {memoryContext} from "../memory-context.mjs";
 /**
  * Pi Plus 个人资料库 · 第二轮：会话级资料引用 + 受限独立问答引擎
  * - 会话保存检索范围，发送片段必须逐次确认；
@@ -204,13 +205,21 @@ export function createQAEngine(opts = {}) {
     }
     const recipient = recipientFromCtx(ctx);
     const sess = getSession(ctx.threadId);
+    const memories=opts2.memories??[];
+    const resolveMemories=async()=>{
+      if(!Array.isArray(memories))throw new LibraryError(400,"BAD_MEMORY","记忆选择无效");
+      if(!memories.length)return "";
+      try{return memoryContext(await opts.memories.resolve(ctx.projectId,memories))}
+      catch(e){throw new LibraryError(409,"BAD_MEMORY",e.message)}
+    };
+    await resolveMemories();
     if(opts2.document){
       const {id,version,criteria}=opts2.document;
       if(opts2.scope||opts2.manualFileIds?.length||!opts.deliveries||id&&(!Number.isInteger(version)||version<0))
         throw new LibraryError(400,"DOCUMENT","请重新选择文稿任务或引用范围");
       const requestId=randId("req-");
       const document={id,version,criteria:String(criteria||"").trim().slice(0,500)};
-      pending.set(requestId,{requestId,instanceId,scope,threadId:ctx.threadId,projectId:ctx.projectId,query:q,recipient,candidates:[],document,createdAt:Date.now()});
+      pending.set(requestId,{requestId,instanceId,scope,threadId:ctx.threadId,projectId:ctx.projectId,query:q,recipient,candidates:[],document,resolveMemories,createdAt:Date.now()});
       return {ok:true,requestId,query:q,recipient:recipientPublic(recipient),document};
     }
     if (!sess.activeLibraryId) throw new LibraryError(400, "NO_LIBRARY", "请先在「查资料」中选用笔记或选择本次资料范围");
@@ -248,7 +257,7 @@ export function createQAEngine(opts = {}) {
     const requestId = randId("req-");
     const entry = {
       requestId, instanceId, scope, projectId: ctx.projectId || "", threadId: ctx.threadId, libraryId: retrieved.library.id, libraryName: retrieved.library.name,
-      query: q, manualFileIds, recipient, candidates: retrieved.fragments, range: retrieved.scope || null,
+      query: q, manualFileIds, recipient, resolveMemories, candidates: retrieved.fragments, range: retrieved.scope || null,
       createdAt: Date.now(), needConfirm,
     };
     pending.set(requestId, entry);
@@ -334,6 +343,7 @@ export function createQAEngine(opts = {}) {
       if (hasCandidates && selected.length && body.confirmed !== true) {
         throw new LibraryError(409, "CONFIRM_REQUIRED", "每次发送资料前都需要确认");
       }
+      const reference=await pendingReq.resolveMemories?.();
       const makeDocument=!!pendingReq.document||body.delivery===true;
       if(makeDocument && (body.confirmed!==true||(!pendingReq.document&&!selected.length)))
         throw new LibraryError(409,"CONFIRM_REQUIRED","请确认文稿任务和引用内容");
@@ -383,6 +393,7 @@ export function createQAEngine(opts = {}) {
         throw new LibraryError(409, "LIBRARY_CHANGED", "本会话资料参考状态已变化，本次未发送");
       }
 
+      if(reference)promptText=reference+"\n\n"+promptText;
       await startRun({ entry, scope, recipient, promptText });
       reservedScope = false; // startRun 已接管 runningByScope / startingScopes
       return { ok: true, entry };

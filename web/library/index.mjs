@@ -40,7 +40,7 @@ function send(res, status, obj) {
 export function createLibraryModule(opts = {}) {
   const picker = opts.picker || createFolderPicker();
   const store = createLibraryStore({ dataDir: opts.dataDir || defaultDataDir(), picker, limits: opts.limits });
-  const qa = createQAEngine({ store, deliveries:opts.deliveries, onActivity:opts.onActivity, getThreadContext: opts.getThreadContext, piBin: opts.piBin, timeoutMs: opts.qaTimeoutMs, killGraceMs: opts.qaKillGraceMs });
+  const qa = createQAEngine({ store, memories:opts.memories, deliveries:opts.deliveries, onActivity:opts.onActivity, getThreadContext: opts.getThreadContext, piBin: opts.piBin, timeoutMs: opts.qaTimeoutMs, killGraceMs: opts.qaKillGraceMs });
   const flow = createFlowDocEngine({ store, qa, getFlowDocContext: opts.getFlowDocContext, piBin: opts.piBin, timeoutMs: opts.flowDocTimeoutMs, killGraceMs: opts.flowDocKillGraceMs });
   const apiPrefix = opts.apiPrefix || PREFIX;
 
@@ -125,7 +125,7 @@ export function createLibraryModule(opts = {}) {
         return send(res, 200, r);
       }
       if (method === "POST" && route === "prepare") {
-        const r = await qa.prepare(body.thread, body.message, { manualFileIds: body.manualFileIds, scope: body.scope, document:body.document });
+        const r = await qa.prepare(body.thread, body.message, { manualFileIds: body.manualFileIds, scope: body.scope, document:body.document, memories:body.memories });
         return send(res, 200, r);
       }
       if (method === "POST" && route === "restate") {
